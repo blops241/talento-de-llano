@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 
 type SavedType = "Visoría" | "Video" | "Club";
@@ -313,12 +314,12 @@ export default function PlayerSavedPage() {
             </p>
           </div>
 
-          <button
-            type="button"
+          <Link
+            href="/jugador/visorias"
             className="shrink-0 rounded-xl border border-lime-400/30 px-5 py-3 text-sm font-black text-lime-400 transition hover:bg-lime-400 hover:text-black"
-          >
+            >
             Explorar visorías →
-          </button>
+            </Link>
         </div>
       </section>
     </div>
@@ -435,19 +436,19 @@ function TryoutSavedCard({
       </div>
 
       <div className="mt-6 flex flex-col gap-3 border-t border-white/10 pt-5 sm:flex-row">
-        <button
-          type="button"
-          className="flex-1 rounded-xl bg-lime-400 px-5 py-2.5 text-sm font-black text-black transition hover:bg-lime-300"
+        <Link
+        href="/jugador/visorias"
+        className="flex-1 rounded-xl bg-lime-400 px-5 py-2.5 text-center text-sm font-black text-black transition hover:bg-lime-300"
         >
-          Ver visoría
-        </button>
+        Ver visoría
+        </Link>
 
-        <button
-          type="button"
-          className="rounded-xl border border-white/10 px-5 py-2.5 text-sm font-bold text-zinc-300 transition hover:bg-white/5"
+        <Link
+        href="/jugador/visorias"
+        className="rounded-xl border border-white/10 px-5 py-2.5 text-center text-sm font-bold text-zinc-300 transition hover:bg-white/5"
         >
-          Postularme
-        </button>
+        Postularme
+        </Link>
       </div>
     </article>
   );

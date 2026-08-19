@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 const profileTasks = [
   {
     title: "Foto de perfil",
@@ -49,19 +51,19 @@ export default function PlayerProfilePage() {
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row">
-          <button
-            type="button"
-            className="rounded-xl border border-white/10 bg-white/5 px-5 py-3 text-sm font-bold text-white transition hover:bg-white/10"
+          <Link
+            href="/jugador/perfil/vista-previa"
+            className="rounded-xl border border-white/10 bg-white/5 px-5 py-3 text-center text-sm font-bold text-white transition hover:bg-white/10"
           >
             Vista previa
-          </button>
+          </Link>
 
-          <button
-            type="button"
-            className="rounded-xl bg-lime-400 px-5 py-3 text-sm font-black text-black transition hover:bg-lime-300"
+          <Link
+            href="/jugador/perfil/editar"
+            className="rounded-xl bg-lime-400 px-5 py-3 text-center text-sm font-black text-black transition hover:bg-lime-300"
           >
             Editar perfil
-          </button>
+          </Link>
         </div>
       </section>
 
@@ -362,12 +364,12 @@ export default function PlayerProfilePage() {
               </p>
             </div>
 
-            <button
-              type="button"
+            <Link
+              href="/jugador/videos"
               className="text-xs font-black text-lime-400 transition hover:text-lime-300"
             >
               Ver todos
-            </button>
+            </Link>
           </div>
 
           <div className="relative mt-6 flex h-52 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-[#070907]">

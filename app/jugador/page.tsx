@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { useState } from "react";
 
 type FeedTab = "foryou" | "tryouts" | "videos";
@@ -137,12 +138,12 @@ export default function PlayerHomePage() {
                 carrera.
               </p>
 
-              <button
-                type="button"
-                className="mt-6 rounded-xl bg-lime-400 px-6 py-3 font-black text-black transition hover:bg-lime-300"
+              <Link
+                href="/jugador/perfil"
+                className="mt-6 inline-flex rounded-xl bg-lime-400 px-6 py-3 font-black text-black transition hover:bg-lime-300"
               >
                 Completar perfil →
-              </button>
+              </Link>
             </div>
           </div>
         </div>
@@ -174,12 +175,12 @@ export default function PlayerHomePage() {
             frente a clubes y visores.
           </p>
 
-          <button
-            type="button"
-            className="mt-4 text-sm font-black text-lime-400 transition hover:text-lime-300"
+          <Link
+            href="/jugador/perfil"
+            className="mt-4 inline-flex text-sm font-black text-lime-400 transition hover:text-lime-300"
           >
             Completar perfil →
-          </button>
+          </Link>
         </div>
       </section>
 
@@ -188,33 +189,36 @@ export default function PlayerHomePage() {
       ========================== */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-          icon="▶"
-          title="Videos"
-          value="12"
-          text="Ver mis videos"
-        />
+        icon="▶"
+        title="Videos"
+        value="12"
+        text="Ver mis videos"
+        href="/jugador/videos"
+      />
 
-        <StatCard
-          icon="⚽"
-          title="Visorías"
-          value="3"
-          text="Ver mis visorías"
-        />
+      <StatCard
+        icon="⚽"
+        title="Visorías"
+        value="3"
+        text="Ver mis visorías"
+        href="/jugador/visorias"
+      />
 
-        <StatCard
-          icon="◉"
-          title="Visitas al perfil"
-          value="48"
-          text="Ver estadísticas"
-        />
+      <StatCard
+        icon="◉"
+        title="Visitas al perfil"
+        value="48"
+        text="Ver mi perfil"
+        href="/jugador/perfil"
+      />
 
-        <StatCard
-          icon="💬"
-          title="Mensajes"
-          value="5"
-          text="Ir a mensajes"
-        />
-      </section>
+      <StatCard
+        icon="💬"
+        title="Mensajes"
+        value="5"
+        text="Ir a mensajes"
+        href="/jugador/mensajes"
+      />
 
       {/* =========================
           CONTENIDO
@@ -259,6 +263,7 @@ export default function PlayerHomePage() {
                   <SectionTitle
                     title="Oportunidades recomendadas"
                     action="Ver todas"
+                    href="/jugador/visorias"
                   />
 
                   <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -275,6 +280,7 @@ export default function PlayerHomePage() {
                   <SectionTitle
                     title="Videos destacados de otros jugadores"
                     action="Ver todos"
+                    href="/jugador/videos"
                   />
 
                   <div className="mt-4 space-y-3">
@@ -295,6 +301,7 @@ export default function PlayerHomePage() {
                 <SectionTitle
                   title="Visorías para ti"
                   action="Explorar visorías"
+                  href="/jugador/visorias"
                 />
 
                 <p className="mt-2 text-sm text-zinc-500">
@@ -319,6 +326,7 @@ export default function PlayerHomePage() {
                 <SectionTitle
                   title="Videos destacados"
                   action="Explorar videos"
+                  href="/jugador/videos"
                 />
 
                 <p className="mt-2 text-sm text-zinc-500">
@@ -437,11 +445,13 @@ function StatCard({
   title,
   value,
   text,
+  href,
 }: {
   icon: string;
   title: string;
   value: string;
   text: string;
+  href: string;
 }) {
   return (
     <div className="rounded-2xl border border-white/10 bg-[#101411] p-5 transition hover:border-white/15">
@@ -461,12 +471,12 @@ function StatCard({
         </div>
       </div>
 
-      <button
-        type="button"
-        className="mt-4 text-sm text-zinc-500 transition hover:text-lime-400"
+      <Link
+        href={href}
+        className="mt-4 inline-flex text-sm text-zinc-500 transition hover:text-lime-400"
       >
         {text} →
-      </button>
+      </Link>
     </div>
   );
 }
@@ -502,9 +512,11 @@ function TabButton({
 function SectionTitle({
   title,
   action,
+  href,
 }: {
   title: string;
   action: string;
+  href: string;
 }) {
   return (
     <div className="flex items-center justify-between gap-4">
@@ -512,12 +524,12 @@ function SectionTitle({
         {title}
       </h3>
 
-      <button
-        type="button"
+      <Link
+        href={href}
         className="shrink-0 text-xs font-bold text-lime-400 transition hover:text-lime-300"
       >
         {action} →
-      </button>
+      </Link>
     </div>
   );
 }

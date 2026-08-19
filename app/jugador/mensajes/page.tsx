@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, useMemo, useState } from "react";
+import Link from "next/link";
 
 type Conversation = {
   id: number;
@@ -406,12 +407,12 @@ export default function PlayerMessagesPage() {
               </div>
 
               {selectedConversation.tryout && (
-                <button
-                  type="button"
-                  className="shrink-0 text-xs font-black text-lime-400 transition hover:text-lime-300"
+                <Link
+                href="/jugador/visorias"
+                className="shrink-0 text-xs font-black text-lime-400 transition hover:text-lime-300"
                 >
-                  Ver visoría →
-                </button>
+                Ver visoría →
+                </Link>
               )}
             </div>
           </div>

@@ -46,12 +46,17 @@ export default function Sidebar({
     <>
       {/* Fondo móvil */}
       {open && (
-        <button
-          type="button"
-          aria-label="Cerrar navegación"
-          onClick={onClose}
-          className="fixed inset-0 z-40 bg-black/70 backdrop-blur-sm lg:hidden"
-        />
+       <Link
+        href="/login"
+        onClick={onClose}
+        className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-semibold text-zinc-500 transition hover:bg-white/5 hover:text-white"
+      >
+        <span className="flex h-8 w-8 items-center justify-center">
+          ↪
+        </span>
+
+        Cerrar sesión
+      </Link>
       )}
 
       <aside
