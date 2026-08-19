@@ -1,0 +1,811 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/**
+ * =========================================================
+ * ENUMS
+ * =========================================================
+ */
+
+enum UserRole {
+  PLAYER
+  GUARDIAN
+  SCOUT
+  CLUB
+  ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  PENDING_VERIFICATION
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum VerificationStatus {
+  NOT_STARTED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum AffiliationStatus {
+  PENDING
+  ACTIVE
+  REVOKED
+}
+
+enum DominantFoot {
+  RIGHT
+  LEFT
+  BOTH
+}
+
+enum PlayerPosition {
+  GOALKEEPER
+
+  CENTER_BACK
+  RIGHT_BACK
+  LEFT_BACK
+
+  RIGHT_WING_BACK
+  LEFT_WING_BACK
+
+  DEFENSIVE_MIDFIELDER
+  CENTRAL_MIDFIELDER
+  ATTACKING_MIDFIELDER
+
+  RIGHT_WINGER
+  LEFT_WINGER
+
+  STRIKER
+  SECOND_STRIKER
+}
+
+enum VideoStatus {
+  DRAFT
+  PROCESSING
+  PUBLISHED
+  REJECTED
+}
+
+enum VideoVisibility {
+  REGISTERED_USERS
+  VERIFIED_SCOUTS
+  PUBLIC
+  PRIVATE
+}
+
+enum VideoType {
+  MATCH
+  TRAINING
+  TRYOUT
+  HIGHLIGHTS
+  OTHER
+}
+
+enum TryoutStatus {
+  DRAFT
+  OPEN
+  UPCOMING
+  CLOSED
+  FINISHED
+  CANCELLED
+}
+
+enum ApplicationStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  PRESELECTED
+  INVITED
+  NOT_SELECTED
+  WITHDRAWN
+}
+
+enum SavedItemType {
+  TRYOUT
+  VIDEO
+  CLUB
+  PLAYER
+}
+
+enum ConversationStatus {
+  ACTIVE
+  CLOSED
+  BLOCKED
+}
+
+enum MessageType {
+  TEXT
+  FILE
+  SYSTEM
+}
+
+enum NotificationType {
+  MESSAGE
+  TRYOUT
+  APPLICATION
+  PROFILE_ACTIVITY
+  VERIFICATION
+  AFFILIATION
+  SECURITY
+  SYSTEM
+}
+
+enum ReportStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+/**
+ * =========================================================
+ * USUARIOS / AUTENTICACIÓN
+ * =========================================================
+ */
+
+model User {
+  id           String        @id @default(cuid())
+  email        String        @unique
+  phone        String?
+  passwordHash String
+  role         UserRole
+  status       AccountStatus @default(ACTIVE)
+
+  emailVerifiedAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  playerProfile   PlayerProfile?
+  guardianProfile GuardianProfile?
+  scoutProfile    ScoutProfile?
+  clubProfile     ClubProfile?
+
+  savedItems               SavedItem[]
+  conversationParticipants ConversationParticipant[]
+  messagesSent             Message[]                 @relation("MessageSender")
+  notifications            Notification[]
+
+  reportsCreated Report[] @relation("ReportReporter")
+  reportsAgainst Report[] @relation("ReportTargetUser")
+
+  @@index([role])
+  @@index([status])
+}
+
+/**
+ * =========================================================
+ * JUGADORES
+ * =========================================================
+ */
+
+model PlayerProfile {
+  id String @id @default(cuid())
+
+  /**
+   * Adulto:
+   * userId tiene valor.
+   * Menor:
+   * userId es null y el perfil se administra mediante
+   * GuardianPlayer.
+   */
+  userId String? @unique
+
+  firstName       String
+  paternalSurname String
+  maternalSurname String?
+
+  birthDate DateTime
+
+  country      String  @default("México")
+  state        String
+  municipality String?
+
+  primaryPosition    PlayerPosition
+  secondaryPositions PlayerPosition[] @default([])
+
+  dominantFoot DominantFoot?
+
+  heightCm Int?
+  weightKg Int?
+
+  category    String?
+  currentClub String?
+
+  bio String?
+
+  available          Boolean @default(true)
+  discoverable       Boolean @default(true)
+  showMunicipality   Boolean @default(true)
+  verifiedScoutsOnly Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  guardians    GuardianPlayer[]
+  career       PlayerCareer[]
+  videos       Video[]
+  applications Application[]
+
+  savedReferences SavedItem[] @relation("SavedPlayer")
+
+  conversations Conversation[]
+
+  @@index([state])
+  @@index([primaryPosition])
+  @@index([category])
+  @@index([available])
+}
+
+/**
+ * =========================================================
+ * TRAYECTORIA DEL JUGADOR
+ * =========================================================
+ */
+
+model PlayerCareer {
+  id String @id @default(cuid())
+
+  playerId String
+
+  teamName String
+  category String?
+
+  position PlayerPosition?
+
+  startYear Int
+  endYear   Int?
+
+  current Boolean @default(false)
+
+  description String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  player PlayerProfile @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@index([playerId])
+}
+
+/**
+ * =========================================================
+ * PADRES / TUTORES
+ * =========================================================
+ */
+
+model GuardianProfile {
+  id String @id @default(cuid())
+
+  userId String @unique
+
+  firstName       String
+  paternalSurname String
+  maternalSurname String?
+
+  birthDate DateTime
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  players               GuardianPlayer[]
+  applicationsSubmitted Application[]
+}
+
+model GuardianPlayer {
+  id String @id @default(cuid())
+
+  guardianId String
+  playerId   String
+
+  relationship String
+
+  isPrimary Boolean @default(true)
+
+  managementConsentAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  guardian GuardianProfile @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+
+  player PlayerProfile @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([guardianId, playerId])
+  @@index([guardianId])
+  @@index([playerId])
+}
+
+/**
+ * =========================================================
+ * VISORES
+ * =========================================================
+ */
+
+model ScoutProfile {
+  id String @id @default(cuid())
+
+  userId String @unique
+
+  firstName       String
+  paternalSurname String
+  maternalSurname String?
+
+  birthDate DateTime
+
+  professionalTitle String
+
+  country String @default("México")
+  state   String
+  city    String
+
+  institutionalEmail String?
+  website            String?
+  experienceYears    Int?
+  bio                String?
+
+  identityVerificationStatus VerificationStatus @default(PENDING)
+  identityVerifiedAt         DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  affiliations   ScoutAffiliation[]
+  createdTryouts Tryout[]
+
+  @@index([identityVerificationStatus])
+}
+
+/**
+ * =========================================================
+ * CLUB / INSTITUCIÓN
+ * =========================================================
+ */
+
+model ClubProfile {
+  id String @id @default(cuid())
+
+  /**
+   * La institución tiene su propia cuenta.
+   * El usuario CLUB representa esa cuenta institucional.
+   */
+  userId String @unique
+
+  name      String
+  legalName String?
+
+  institutionType String
+
+  country String @default("México")
+  state   String
+  city    String
+
+  website     String?
+  description String?
+
+  contactEmail String
+  contactPhone String?
+
+  /**
+   * Persona designada por el club para administrar
+   * la cuenta institucional.
+   */
+  managerName     String
+  managerPosition String
+
+  verificationStatus VerificationStatus @default(PENDING)
+  verifiedAt         DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  scoutAffiliations ScoutAffiliation[]
+  tryouts           Tryout[]
+
+  savedReferences SavedItem[]
+
+  @@index([verificationStatus])
+  @@index([state])
+}
+
+/**
+ * =========================================================
+ * AFILIACIÓN VISOR <-> CLUB
+ * =========================================================
+ */
+
+model ScoutAffiliation {
+  id String @id @default(cuid())
+
+  scoutId String
+  clubId  String
+
+  status AffiliationStatus @default(PENDING)
+
+  requestedAt DateTime  @default(now())
+  confirmedAt DateTime?
+  revokedAt   DateTime?
+
+  scout ScoutProfile @relation(fields: [scoutId], references: [id], onDelete: Cascade)
+
+  club ClubProfile @relation(fields: [clubId], references: [id], onDelete: Cascade)
+
+  @@unique([scoutId, clubId])
+  @@index([scoutId])
+  @@index([clubId])
+  @@index([status])
+}
+
+/**
+ * =========================================================
+ * VIDEOS
+ * =========================================================
+ */
+
+model Video {
+  id String @id @default(cuid())
+
+  playerId String
+
+  title       String
+  description String?
+
+  type VideoType @default(HIGHLIGHTS)
+
+  competition String?
+  occurredAt  DateTime?
+
+  storageKey   String?
+  fileUrl      String?
+  thumbnailUrl String?
+
+  durationSeconds Int?
+
+  status     VideoStatus     @default(DRAFT)
+  visibility VideoVisibility @default(REGISTERED_USERS)
+
+  featured Boolean @default(false)
+
+  viewsCount Int @default(0)
+  savesCount Int @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  player PlayerProfile @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  savedReferences SavedItem[]
+
+  @@index([playerId])
+  @@index([status])
+  @@index([visibility])
+}
+
+/**
+ * =========================================================
+ * VISORÍAS
+ * =========================================================
+ */
+
+model Tryout {
+  id String @id @default(cuid())
+
+  clubId String
+
+  /**
+   * Si la publicación la realizó un visor afiliado,
+   * guardamos quién fue.
+   * Puede ser null si la creó directamente el club.
+   */
+  createdByScoutId String?
+
+  title       String
+  description String
+
+  country      String  @default("México")
+  state        String
+  municipality String
+  venue        String?
+
+  category String
+
+  positions PlayerPosition[] @default([])
+
+  eventDate            DateTime
+  registrationDeadline DateTime
+
+  requirements String[] @default([])
+
+  status TryoutStatus @default(DRAFT)
+
+  maxApplicants Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  club ClubProfile @relation(fields: [clubId], references: [id], onDelete: Cascade)
+
+  createdByScout ScoutProfile? @relation(fields: [createdByScoutId], references: [id], onDelete: SetNull)
+
+  applications Application[]
+
+  savedReferences SavedItem[]
+
+  conversations Conversation[]
+
+  reports Report[]
+
+  @@index([clubId])
+  @@index([createdByScoutId])
+  @@index([state])
+  @@index([category])
+  @@index([status])
+  @@index([eventDate])
+}
+
+/**
+ * =========================================================
+ * POSTULACIONES
+ * =========================================================
+ */
+
+model Application {
+  id String @id @default(cuid())
+
+  tryoutId String
+  playerId String
+
+  /**
+   * Se utiliza cuando el jugador es menor.
+   * Indica qué tutor realizó/autorizó la postulación.
+   */
+  submittedByGuardianId String?
+
+  status ApplicationStatus @default(SUBMITTED)
+
+  message String?
+
+  submittedAt DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tryout Tryout @relation(fields: [tryoutId], references: [id], onDelete: Cascade)
+
+  player PlayerProfile @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  submittedByGuardian GuardianProfile? @relation(fields: [submittedByGuardianId], references: [id], onDelete: SetNull)
+
+  @@unique([tryoutId, playerId])
+  @@index([playerId])
+  @@index([status])
+}
+
+/**
+ * =========================================================
+ * GUARDADOS
+ * =========================================================
+ */
+
+model SavedItem {
+  id String @id @default(cuid())
+
+  savedByUserId String
+
+  type SavedItemType
+
+  tryoutId String?
+  videoId  String?
+  clubId   String?
+  playerId String?
+
+  createdAt DateTime @default(now())
+
+  savedByUser User @relation(fields: [savedByUserId], references: [id], onDelete: Cascade)
+
+  tryout Tryout? @relation(fields: [tryoutId], references: [id], onDelete: Cascade)
+
+  video Video? @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  club ClubProfile? @relation(fields: [clubId], references: [id], onDelete: Cascade)
+
+  player PlayerProfile? @relation("SavedPlayer", fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([savedByUserId, tryoutId])
+  @@unique([savedByUserId, videoId])
+  @@unique([savedByUserId, clubId])
+  @@unique([savedByUserId, playerId])
+  @@index([savedByUserId])
+  @@index([type])
+}
+
+/**
+ * =========================================================
+ * CONVERSACIONES
+ * =========================================================
+ */
+
+model Conversation {
+  id String @id @default(cuid())
+
+  subject String?
+
+  /**
+   * Esto nos permite indicar:
+   * "La conversación trata sobre este jugador".
+   * Muy importante posteriormente para perfiles de menores.
+   */
+  playerContextId String?
+
+  /**
+   * Puede estar relacionada con una visoría específica.
+   */
+  tryoutId String?
+
+  status ConversationStatus @default(ACTIVE)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  playerContext PlayerProfile? @relation(fields: [playerContextId], references: [id], onDelete: SetNull)
+
+  tryout Tryout? @relation(fields: [tryoutId], references: [id], onDelete: SetNull)
+
+  participants ConversationParticipant[]
+  messages     Message[]
+  reports      Report[]
+
+  @@index([playerContextId])
+  @@index([tryoutId])
+  @@index([status])
+}
+
+/**
+ * =========================================================
+ * PARTICIPANTES DE CONVERSACIÓN
+ * =========================================================
+ */
+
+model ConversationParticipant {
+  id String @id @default(cuid())
+
+  conversationId String
+  userId         String
+
+  joinedAt DateTime  @default(now())
+  leftAt   DateTime?
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+}
+
+/**
+ * =========================================================
+ * MENSAJES
+ * =========================================================
+ */
+
+model Message {
+  id String @id @default(cuid())
+
+  conversationId String
+
+  /**
+   * Puede ser null para mensajes generados por el sistema.
+   */
+  senderUserId String?
+
+  type MessageType @default(TEXT)
+
+  text          String?
+  attachmentUrl String?
+
+  createdAt DateTime  @default(now())
+  editedAt  DateTime?
+  deletedAt DateTime?
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  sender User? @relation("MessageSender", fields: [senderUserId], references: [id], onDelete: SetNull)
+
+  reports Report[]
+
+  @@index([conversationId])
+  @@index([senderUserId])
+  @@index([createdAt])
+}
+
+/**
+ * =========================================================
+ * NOTIFICACIONES
+ * =========================================================
+ */
+
+model Notification {
+  id String @id @default(cuid())
+
+  userId String
+
+  type NotificationType
+
+  title String
+  body  String
+
+  /**
+   * Información extra opcional:
+   * tryoutId, conversationId, etc.
+   */
+  data Json?
+
+  readAt DateTime?
+
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([readAt])
+  @@index([createdAt])
+}
+
+/**
+ * =========================================================
+ * REPORTES / MODERACIÓN
+ * =========================================================
+ */
+
+model Report {
+  id String @id @default(cuid())
+
+  reporterUserId String
+
+  targetUserId   String?
+  conversationId String?
+  tryoutId       String?
+  messageId      String?
+
+  reason  String
+  details String?
+
+  status ReportStatus @default(OPEN)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  reporter User @relation("ReportReporter", fields: [reporterUserId], references: [id], onDelete: Cascade)
+
+  targetUser User? @relation("ReportTargetUser", fields: [targetUserId], references: [id], onDelete: SetNull)
+
+  conversation Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+
+  tryout Tryout? @relation(fields: [tryoutId], references: [id], onDelete: SetNull)
+
+  message Message? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+
+  @@index([reporterUserId])
+  @@index([targetUserId])
+  @@index([status])
+}

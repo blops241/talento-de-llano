@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type FeedTab = "foryou" | "tryouts" | "videos";
 
@@ -103,6 +103,42 @@ export default function PlayerHomePage() {
   const [activeTab, setActiveTab] =
     useState<FeedTab>("foryou");
 
+  const [firstName, setFirstName] =
+    useState("Jugador");
+
+  useEffect(() => {
+    async function loadUser() {
+      try {
+        const response = await fetch(
+          "/api/auth/me",
+          {
+            cache: "no-store",
+          }
+        );
+
+        if (!response.ok) {
+          return;
+        }
+
+        const data = await response.json();
+
+        const name =
+          data.user?.playerProfile?.firstName;
+
+        if (name) {
+          setFirstName(name);
+        }
+      } catch (error) {
+        console.error(
+          "Error cargando los datos del jugador:",
+          error
+        );
+      }
+    }
+
+    loadUser();
+  }, []);
+
   return (
     <div className="space-y-5">
       {/* =========================
@@ -129,7 +165,7 @@ export default function PlayerHomePage() {
               </div>
 
               <h1 className="mt-5 text-3xl font-black tracking-tight text-white sm:text-4xl">
-                Buenos días, Juan
+                Buenos días, {firstName}
               </h1>
 
               <p className="mt-2 max-w-lg leading-7 text-zinc-400">
@@ -189,36 +225,37 @@ export default function PlayerHomePage() {
       ========================== */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
-        icon="▶"
-        title="Videos"
-        value="12"
-        text="Ver mis videos"
-        href="/jugador/videos"
-      />
+          icon="▶"
+          title="Videos"
+          value="12"
+          text="Ver mis videos"
+          href="/jugador/videos"
+        />
 
-      <StatCard
-        icon="⚽"
-        title="Visorías"
-        value="3"
-        text="Ver mis visorías"
-        href="/jugador/visorias"
-      />
+        <StatCard
+          icon="⚽"
+          title="Visorías"
+          value="3"
+          text="Ver mis visorías"
+          href="/jugador/visorias"
+        />
 
-      <StatCard
-        icon="◉"
-        title="Visitas al perfil"
-        value="48"
-        text="Ver mi perfil"
-        href="/jugador/perfil"
-      />
+        <StatCard
+          icon="◉"
+          title="Visitas al perfil"
+          value="48"
+          text="Ver mi perfil"
+          href="/jugador/perfil"
+        />
 
-      <StatCard
-        icon="💬"
-        title="Mensajes"
-        value="5"
-        text="Ir a mensajes"
-        href="/jugador/mensajes"
-      />
+        <StatCard
+          icon="💬"
+          title="Mensajes"
+          value="5"
+          text="Ir a mensajes"
+          href="/jugador/mensajes"
+        />
+      </section>
 
       {/* =========================
           CONTENIDO
@@ -234,21 +271,27 @@ export default function PlayerHomePage() {
             <div className="mt-5 flex gap-7">
               <TabButton
                 active={activeTab === "foryou"}
-                onClick={() => setActiveTab("foryou")}
+                onClick={() =>
+                  setActiveTab("foryou")
+                }
               >
                 Para ti
               </TabButton>
 
               <TabButton
                 active={activeTab === "tryouts"}
-                onClick={() => setActiveTab("tryouts")}
+                onClick={() =>
+                  setActiveTab("tryouts")
+                }
               >
                 Visorías
               </TabButton>
 
               <TabButton
                 active={activeTab === "videos"}
-                onClick={() => setActiveTab("videos")}
+                onClick={() =>
+                  setActiveTab("videos")
+                }
               >
                 Videos
               </TabButton>
@@ -356,7 +399,10 @@ export default function PlayerHomePage() {
                 Actividad reciente
               </h2>
 
-              <button className="text-xs font-bold text-lime-400 hover:text-lime-300">
+              <button
+                type="button"
+                className="text-xs font-bold text-lime-400 transition hover:text-lime-300"
+              >
                 Ver todo
               </button>
             </div>
@@ -440,6 +486,10 @@ export default function PlayerHomePage() {
   );
 }
 
+/* =========================================================
+   STAT CARD
+========================================================= */
+
 function StatCard({
   icon,
   title,
@@ -481,6 +531,10 @@ function StatCard({
   );
 }
 
+/* =========================================================
+   TAB
+========================================================= */
+
 function TabButton({
   active,
   onClick,
@@ -509,6 +563,10 @@ function TabButton({
   );
 }
 
+/* =========================================================
+   SECTION TITLE
+========================================================= */
+
 function SectionTitle({
   title,
   action,
@@ -533,6 +591,10 @@ function SectionTitle({
     </div>
   );
 }
+
+/* =========================================================
+   TRYOUT CARD
+========================================================= */
 
 function TryoutCard({
   club,
@@ -600,16 +662,20 @@ function TryoutCard({
       </div>
 
       <div className="mt-auto pt-5">
-        <button
-          type="button"
-          className="w-full rounded-xl border border-lime-400/30 px-4 py-2.5 text-sm font-black text-lime-400 transition hover:bg-lime-400 hover:text-black"
+        <Link
+          href="/jugador/visorias"
+          className="block w-full rounded-xl border border-lime-400/30 px-4 py-2.5 text-center text-sm font-black text-lime-400 transition hover:bg-lime-400 hover:text-black"
         >
           Ver detalles
-        </button>
+        </Link>
       </div>
     </article>
   );
 }
+
+/* =========================================================
+   VIDEO ROW
+========================================================= */
 
 function VideoRow({
   player,

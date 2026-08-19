@@ -1,34 +1,212 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import type { ReactNode } from "react";
 
-const profileTasks = [
-  {
-    title: "Foto de perfil",
-    description: "Agrega una fotografía clara.",
-    completed: false,
-  },
-  {
-    title: "Datos deportivos",
-    description: "Información principal completada.",
-    completed: true,
-  },
-  {
-    title: "Trayectoria",
-    description: "Agrega equipos y experiencia.",
-    completed: false,
-  },
-  {
-    title: "Video destacado",
-    description: "Selecciona tu mejor jugada.",
-    completed: false,
-  },
-];
+import { prisma } from "@/lib/prisma";
+import { getSession } from "@/lib/session";
 
-const secondaryPositions = [
-  "Extremo izquierdo",
-  "Extremo derecho",
-];
+const POSITION_LABELS: Record<string, string> = {
+  GOALKEEPER: "Portero",
+  CENTER_BACK: "Defensa central",
+  RIGHT_BACK: "Lateral derecho",
+  LEFT_BACK: "Lateral izquierdo",
+  RIGHT_WING_BACK: "Carrilero derecho",
+  LEFT_WING_BACK: "Carrilero izquierdo",
+  DEFENSIVE_MIDFIELDER: "Mediocentro defensivo",
+  CENTRAL_MIDFIELDER: "Mediocentro",
+  ATTACKING_MIDFIELDER: "Mediapunta",
+  RIGHT_WINGER: "Extremo derecho",
+  LEFT_WINGER: "Extremo izquierdo",
+  STRIKER: "Delantero centro",
+  SECOND_STRIKER: "Segundo delantero",
+};
 
-export default function PlayerProfilePage() {
+const FOOT_LABELS: Record<string, string> = {
+  RIGHT: "Derecha",
+  LEFT: "Izquierda",
+  BOTH: "Ambas",
+};
+
+export default async function PlayerProfilePage() {
+  const session = await getSession();
+
+  if (!session || session.role !== "PLAYER") {
+    redirect("/login");
+  }
+
+  const user = await prisma.user.findUnique({
+    where: {
+      id: session.userId,
+    },
+    select: {
+      email: true,
+      role: true,
+      status: true,
+      playerProfile: {
+        select: {
+          firstName: true,
+          paternalSurname: true,
+          maternalSurname: true,
+          birthDate: true,
+          country: true,
+          state: true,
+          municipality: true,
+          primaryPosition: true,
+          secondaryPositions: true,
+          dominantFoot: true,
+          heightCm: true,
+          category: true,
+          currentClub: true,
+          bio: true,
+          available: true,
+          discoverable: true,
+          showMunicipality: true,
+          verifiedScoutsOnly: true,
+        },
+      },
+    },
+  });
+
+  if (
+    !user ||
+    user.role !== "PLAYER" ||
+    user.status !== "ACTIVE" ||
+    !user.playerProfile
+  ) {
+    redirect("/login");
+  }
+
+  const profile = user.playerProfile;
+
+  const fullName = [
+    profile.firstName,
+    profile.paternalSurname,
+    profile.maternalSurname,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const initials =
+    `${profile.firstName.charAt(0)}${profile.paternalSurname.charAt(0)}`
+      .toUpperCase();
+
+  const age = calculateAge(profile.birthDate);
+
+  const primaryPosition =
+    POSITION_LABELS[profile.primaryPosition] ??
+    profile.primaryPosition;
+
+  const secondaryPositions =
+    profile.secondaryPositions.map(
+      (position) =>
+        POSITION_LABELS[position] ?? position
+    );
+
+  const positionSummary = [
+    primaryPosition,
+    secondaryPositions[0],
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  const dominantFoot = profile.dominantFoot
+  ? FOOT_LABELS[profile.dominantFoot] ??
+    profile.dominantFoot
+  : "No registrada";
+
+  const height = profile.heightCm
+    ? `${(profile.heightCm / 100).toFixed(2)} m`
+    : "No registrada";
+
+  const currentClub =
+    profile.currentClub?.trim() ||
+    "Sin equipo";
+
+  const category =
+    profile.category?.trim() ||
+    "No registrada";
+
+  const bio =
+    profile.bio?.trim() ||
+    "Aún no has agregado una descripción deportiva. Puedes completarla desde Editar perfil.";
+
+  const location = [
+    profile.state,
+    profile.country,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  const birthDate = formatBirthDate(
+    profile.birthDate
+  );
+
+  /*
+    Por ahora este porcentaje toma en cuenta únicamente
+    la información que ya existe dentro de PlayerProfile.
+    Más adelante sumaremos foto, trayectoria y video destacado.
+  */
+  const completionItems = [
+    Boolean(profile.firstName),
+    Boolean(profile.paternalSurname),
+    Boolean(profile.birthDate),
+    Boolean(profile.country),
+    Boolean(profile.state),
+    Boolean(profile.municipality),
+    Boolean(profile.primaryPosition),
+    Boolean(profile.dominantFoot),
+    Boolean(profile.heightCm),
+    Boolean(profile.category?.trim()),
+    Boolean(profile.currentClub?.trim()),
+    Boolean(profile.bio?.trim()),
+  ];
+
+  const completedItems =
+    completionItems.filter(Boolean).length;
+
+  const profileCompletion = Math.round(
+    (completedItems / completionItems.length) *
+      100
+  );
+
+  const profileTasks = [
+    {
+      title: "Datos personales",
+      description:
+        "Nombre, nacimiento y ubicación.",
+      completed:
+        Boolean(profile.firstName) &&
+        Boolean(profile.paternalSurname) &&
+        Boolean(profile.birthDate) &&
+        Boolean(profile.state) &&
+        Boolean(profile.municipality),
+    },
+    {
+      title: "Datos deportivos",
+      description:
+        "Posición, pierna hábil, estatura y categoría.",
+      completed:
+        Boolean(profile.primaryPosition) &&
+        Boolean(profile.dominantFoot) &&
+        Boolean(profile.heightCm) &&
+        Boolean(profile.category?.trim()),
+    },
+    {
+      title: "Descripción deportiva",
+      description:
+        "Cuéntale a los visores sobre tu estilo de juego.",
+      completed: Boolean(profile.bio?.trim()),
+    },
+    {
+      title: "Equipo actual",
+      description:
+        "Indica tu club, academia o si estás sin equipo.",
+      completed: Boolean(
+        profile.currentClub?.trim()
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-5">
       {/* =====================================================
@@ -81,29 +259,40 @@ export default function PlayerProfilePage() {
             <div className="relative flex min-h-44 items-end p-6 sm:p-8">
               <div className="flex w-full flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
                 <div className="flex items-end gap-5">
-                  {/* Avatar */}
+                  {/* Avatar temporal con iniciales */}
                   <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-3xl border-4 border-[#101411] bg-lime-400 text-2xl font-black text-black shadow-xl">
-                    JP
+                    {initials}
                   </div>
 
                   <div className="pb-1">
                     <h2 className="text-2xl font-black text-white sm:text-3xl">
-                      Juan Pérez
+                      {fullName}
                     </h2>
 
                     <p className="mt-1 font-bold text-lime-400">
-                      Delantero centro · Extremo izquierdo
+                      {positionSummary}
                     </p>
 
                     <p className="mt-2 text-sm text-zinc-400">
-                      18 años · Jalisco, México
+                      {age} años
+                      {location
+                        ? ` · ${location}`
+                        : ""}
                     </p>
                   </div>
                 </div>
 
                 <div className="pb-1">
-                  <span className="inline-flex rounded-full border border-lime-400/20 bg-lime-400/10 px-4 py-2 text-xs font-black text-lime-400">
-                    ● Disponible
+                  <span
+                    className={`inline-flex rounded-full border px-4 py-2 text-xs font-black ${
+                      profile.available
+                        ? "border-lime-400/20 bg-lime-400/10 text-lime-400"
+                        : "border-white/10 bg-white/5 text-zinc-400"
+                    }`}
+                  >
+                    {profile.available
+                      ? "● Disponible"
+                      : "○ No disponible"}
                   </span>
                 </div>
               </div>
@@ -113,10 +302,25 @@ export default function PlayerProfilePage() {
           {/* INFORMACIÓN */}
           <div className="p-6 sm:p-8">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <ProfileStat label="Estatura" value="1.82 m" />
-              <ProfileStat label="Pierna hábil" value="Derecha" />
-              <ProfileStat label="Categoría" value="Sub-20" />
-              <ProfileStat label="Equipo actual" value="Sin equipo" />
+              <ProfileStat
+                label="Estatura"
+                value={height}
+              />
+
+              <ProfileStat
+                label="Pierna hábil"
+                value={dominantFoot}
+              />
+
+              <ProfileStat
+                label="Categoría"
+                value={category}
+              />
+
+              <ProfileStat
+                label="Equipo actual"
+                value={currentClub}
+              />
             </div>
 
             <div className="my-8 h-px bg-white/10" />
@@ -127,18 +331,16 @@ export default function PlayerProfilePage() {
                   Sobre mí
                 </h3>
 
-                <button
-                  type="button"
+                <Link
+                  href="/jugador/perfil/editar"
                   className="text-xs font-bold text-lime-400 transition hover:text-lime-300"
                 >
                   Editar
-                </button>
+                </Link>
               </div>
 
               <p className="mt-4 max-w-3xl text-sm leading-7 text-zinc-400">
-                Delantero con movilidad ofensiva, buen juego entre líneas y
-                capacidad para atacar espacios. Busco continuar desarrollando
-                mi carrera y participar en nuevas oportunidades deportivas.
+                {bio}
               </p>
             </div>
           </div>
@@ -153,17 +355,22 @@ export default function PlayerProfilePage() {
               </p>
 
               <p className="mt-2 text-4xl font-black text-lime-400">
-                65%
+                {profileCompletion}%
               </p>
             </div>
 
-            <div className="flex h-12 w-12 items-center justify-center rounded-full border border-lime-400/20 bg-lime-400/10 font-black text-lime-400">
-              65
+            <div className="flex h-12 w-12 items-center justify-center rounded-full border border-lime-400/20 bg-lime-400/10 text-xs font-black text-lime-400">
+              {profileCompletion}
             </div>
           </div>
 
           <div className="mt-5 h-2 overflow-hidden rounded-full bg-white/10">
-            <div className="h-full w-[65%] rounded-full bg-lime-400" />
+            <div
+              className="h-full rounded-full bg-lime-400"
+              style={{
+                width: `${profileCompletion}%`,
+              }}
+            />
           </div>
 
           <p className="mt-4 text-sm leading-6 text-zinc-500">
@@ -184,7 +391,9 @@ export default function PlayerProfilePage() {
                       : "border border-white/10 bg-white/5 text-zinc-600"
                   }`}
                 >
-                  {task.completed ? "✓" : "○"}
+                  {task.completed
+                    ? "✓"
+                    : "○"}
                 </div>
 
                 <div>
@@ -210,40 +419,47 @@ export default function PlayerProfilePage() {
         <ProfileSection
           title="Datos personales"
           description="Información general asociada a tu perfil."
+          editHref="/jugador/perfil/editar"
         >
           <InfoRow
             label="Nombre completo"
-            value="Juan Pérez García"
+            value={fullName}
             visibility="Público"
           />
 
           <InfoRow
             label="Fecha de nacimiento"
-            value="12 de marzo de 2008"
+            value={birthDate}
             visibility="Privado"
           />
 
           <InfoRow
             label="Edad"
-            value="18 años"
+            value={`${age} años`}
             visibility="Público"
           />
 
           <InfoRow
             label="Estado"
-            value="Jalisco"
+            value={
+              profile.state ??
+              "No registrado"
+            }
             visibility="Público"
           />
 
           <InfoRow
             label="Municipio"
-            value="Puerto Vallarta"
+            value={
+              profile.municipality ??
+              "No registrado"
+            }
             visibility="Configurable"
           />
 
           <InfoRow
             label="Correo electrónico"
-            value="juan@ejemplo.com"
+            value={user.email}
             visibility="Privado"
           />
         </ProfileSection>
@@ -252,34 +468,35 @@ export default function PlayerProfilePage() {
         <ProfileSection
           title="Datos deportivos"
           description="La información que utilizan los visores para encontrarte."
+          editHref="/jugador/perfil/editar"
         >
           <InfoRow
             label="Posición principal"
-            value="Delantero centro"
+            value={primaryPosition}
             visibility="Público"
           />
 
           <InfoRow
             label="Pierna hábil"
-            value="Derecha"
+            value={dominantFoot}
             visibility="Público"
           />
 
           <InfoRow
             label="Estatura"
-            value="1.82 m"
+            value={height}
             visibility="Público"
           />
 
           <InfoRow
             label="Categoría"
-            value="Sub-20"
+            value={category}
             visibility="Público"
           />
 
           <InfoRow
             label="Equipo actual"
-            value="Sin equipo"
+            value={currentClub}
             visibility="Público"
           />
 
@@ -288,16 +505,25 @@ export default function PlayerProfilePage() {
               Posiciones secundarias
             </p>
 
-            <div className="mt-3 flex flex-wrap gap-2">
-              {secondaryPositions.map((position) => (
-                <span
-                  key={position}
-                  className="rounded-lg border border-lime-400/15 bg-lime-400/5 px-3 py-2 text-xs font-semibold text-lime-400"
-                >
-                  {position}
-                </span>
-              ))}
-            </div>
+            {secondaryPositions.length >
+            0 ? (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {secondaryPositions.map(
+                  (position) => (
+                    <span
+                      key={position}
+                      className="rounded-lg border border-lime-400/15 bg-lime-400/5 px-3 py-2 text-xs font-semibold text-lime-400"
+                    >
+                      {position}
+                    </span>
+                  )
+                )}
+              </div>
+            ) : (
+              <p className="mt-2 text-sm text-zinc-500">
+                No has agregado posiciones secundarias.
+              </p>
+            )}
           </div>
         </ProfileSection>
       </section>
@@ -319,36 +545,35 @@ export default function PlayerProfilePage() {
               </p>
             </div>
 
-            <button
-              type="button"
+            <Link
+              href="/jugador/perfil/editar"
               className="shrink-0 text-xs font-black text-lime-400 transition hover:text-lime-300"
             >
               + Agregar
-            </button>
+            </Link>
           </div>
 
-          <div className="mt-7 space-y-3">
-            <CareerItem
-              years="2025 — 2026"
-              team="Academia Vallarta"
-              category="Sub-20"
-              description="Liga regional · Delantero centro"
-            />
+          <div className="mt-7 rounded-2xl border border-dashed border-white/10 bg-white/2 p-6 text-center">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-lime-400/20 bg-lime-400/5 text-sm font-black text-lime-400">
+              FC
+            </div>
 
-            <CareerItem
-              years="2023 — 2025"
-              team="Deportivo Bahía"
-              category="Sub-17"
-              description="Liga juvenil · Extremo izquierdo"
-            />
+            <p className="mt-4 font-bold text-white">
+              Aún no mostramos tu trayectoria
+            </p>
+
+            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-zinc-500">
+              En el siguiente paso conectaremos el editor para guardar
+              equipos y experiencia deportiva en PostgreSQL.
+            </p>
+
+            <Link
+              href="/jugador/perfil/editar"
+              className="mt-5 inline-flex rounded-xl border border-white/10 bg-white/5 px-5 py-3 text-sm font-bold text-white transition hover:border-lime-400/20 hover:text-lime-400"
+            >
+              Administrar trayectoria
+            </Link>
           </div>
-
-          <button
-            type="button"
-            className="mt-6 w-full rounded-xl border border-dashed border-white/10 bg-white/2 py-4 text-sm font-bold text-zinc-500 transition hover:border-lime-400/20 hover:text-lime-400"
-          >
-            + Agregar experiencia deportiva
-          </button>
         </div>
 
         {/* VIDEOS */}
@@ -360,7 +585,7 @@ export default function PlayerProfilePage() {
               </h2>
 
               <p className="mt-2 text-sm text-zinc-500">
-                12 videos publicados
+                Tus jugadas y videos deportivos.
               </p>
             </div>
 
@@ -368,37 +593,31 @@ export default function PlayerProfilePage() {
               href="/jugador/videos"
               className="text-xs font-black text-lime-400 transition hover:text-lime-300"
             >
-              Ver todos
+              Ver videos
             </Link>
           </div>
 
-          <div className="relative mt-6 flex h-52 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-[#070907]">
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(183,255,42,0.08),transparent_48%)]" />
-
-            <button
-              type="button"
-              aria-label="Reproducir video destacado"
-              className="relative flex h-14 w-14 items-center justify-center rounded-full bg-lime-400 font-black text-black transition hover:scale-105"
-            >
+          <div className="mt-6 flex min-h-52 flex-col items-center justify-center rounded-2xl border border-dashed border-white/10 bg-[#070907] p-6 text-center">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full border border-lime-400/20 bg-lime-400/10 text-lg text-lime-400">
               ▶
-            </button>
+            </div>
 
-            <span className="absolute left-4 top-4 rounded-lg bg-black/70 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-lime-400">
-              Destacado
-            </span>
+            <p className="mt-4 font-black text-white">
+              Tus videos aparecerán aquí
+            </p>
 
-            <span className="absolute bottom-3 right-3 rounded-md bg-black/80 px-2 py-1 text-xs font-bold text-white">
-              1:24
-            </span>
+            <p className="mt-2 text-sm leading-6 text-zinc-500">
+              La sección de videos se conectará posteriormente con el
+              almacenamiento real de archivos.
+            </p>
+
+            <Link
+              href="/jugador/videos"
+              className="mt-5 rounded-xl bg-lime-400 px-5 py-3 text-sm font-black text-black transition hover:bg-lime-300"
+            >
+              Ir a mis videos
+            </Link>
           </div>
-
-          <h3 className="mt-4 font-black text-white">
-            Gol y movimientos ofensivos
-          </h3>
-
-          <p className="mt-1 text-sm text-zinc-500">
-            Liga regional · Julio 2026
-          </p>
         </div>
       </section>
 
@@ -407,7 +626,7 @@ export default function PlayerProfilePage() {
       ====================================================== */}
       <section className="grid gap-5 xl:grid-cols-2">
         <div className="rounded-3xl border border-white/10 bg-[#101411] p-6 sm:p-8">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-4">
             <div>
               <p className="text-xs font-black uppercase tracking-[0.2em] text-lime-400">
                 Oportunidades
@@ -418,22 +637,31 @@ export default function PlayerProfilePage() {
               </h2>
             </div>
 
-            <span className="rounded-full border border-lime-400/20 bg-lime-400/10 px-4 py-2 text-xs font-black text-lime-400">
-              ● Disponible
+            <span
+              className={`rounded-full border px-4 py-2 text-xs font-black ${
+                profile.available
+                  ? "border-lime-400/20 bg-lime-400/10 text-lime-400"
+                  : "border-white/10 bg-white/5 text-zinc-400"
+              }`}
+            >
+              {profile.available
+                ? "● Disponible"
+                : "○ No disponible"}
             </span>
           </div>
 
           <p className="mt-5 text-sm leading-6 text-zinc-400">
-            Los visores podrán saber que actualmente estás abierto a recibir
-            oportunidades deportivas.
+            {profile.available
+              ? "Los visores podrán saber que actualmente estás abierto a recibir oportunidades deportivas."
+              : "Tu perfil indica actualmente que no estás disponible para recibir nuevas oportunidades deportivas."}
           </p>
 
-          <button
-            type="button"
-            className="mt-6 rounded-xl border border-white/10 bg-white/5 px-5 py-3 text-sm font-bold text-white transition hover:bg-white/10"
+          <Link
+            href="/jugador/perfil/editar"
+            className="mt-6 inline-flex rounded-xl border border-white/10 bg-white/5 px-5 py-3 text-sm font-bold text-white transition hover:bg-white/10"
           >
             Cambiar disponibilidad
-          </button>
+          </Link>
         </div>
 
         <div className="rounded-3xl border border-white/10 bg-[#101411] p-6 sm:p-8">
@@ -445,22 +673,86 @@ export default function PlayerProfilePage() {
             Visibilidad del perfil
           </h2>
 
+          <div className="mt-5 space-y-3">
+            <PrivacyStatus
+              label="Perfil visible"
+              enabled={profile.discoverable}
+            />
+
+            <PrivacyStatus
+              label="Mostrar municipio"
+              enabled={profile.showMunicipality}
+            />
+
+            <PrivacyStatus
+              label="Solo visores verificados"
+              enabled={
+                profile.verifiedScoutsOnly
+              }
+            />
+          </div>
+
           <p className="mt-5 text-sm leading-6 text-zinc-400">
-            Tú decides qué información aparece en tu perfil deportivo. Tu
-            correo, contraseña y fecha exacta de nacimiento nunca se mostrarán
-            públicamente.
+            Tu correo y fecha exacta de nacimiento permanecen como
+            información privada dentro de tu perfil público.
           </p>
 
-          <button
-            type="button"
-            className="mt-6 rounded-xl border border-white/10 bg-white/5 px-5 py-3 text-sm font-bold text-white transition hover:bg-white/10"
+          <Link
+            href="/jugador/configuracion"
+            className="mt-6 inline-flex rounded-xl border border-white/10 bg-white/5 px-5 py-3 text-sm font-bold text-white transition hover:bg-white/10"
           >
             Administrar privacidad
-          </button>
+          </Link>
         </div>
       </section>
     </div>
   );
+}
+
+function calculateAge(
+  birthDate: Date
+) {
+  const today = new Date();
+
+  let age =
+    today.getUTCFullYear() -
+    birthDate.getUTCFullYear();
+
+  const currentMonth =
+    today.getUTCMonth();
+
+  const birthMonth =
+    birthDate.getUTCMonth();
+
+  const currentDay =
+    today.getUTCDate();
+
+  const birthDay =
+    birthDate.getUTCDate();
+
+  if (
+    currentMonth < birthMonth ||
+    (currentMonth === birthMonth &&
+      currentDay < birthDay)
+  ) {
+    age--;
+  }
+
+  return age;
+}
+
+function formatBirthDate(
+  birthDate: Date
+) {
+  return new Intl.DateTimeFormat(
+    "es-MX",
+    {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    }
+  ).format(birthDate);
 }
 
 function ProfileStat({
@@ -486,11 +778,13 @@ function ProfileStat({
 function ProfileSection({
   title,
   description,
+  editHref,
   children,
 }: {
   title: string;
   description: string;
-  children: React.ReactNode;
+  editHref: string;
+  children: ReactNode;
 }) {
   return (
     <div className="rounded-3xl border border-white/10 bg-[#101411] p-6 sm:p-8">
@@ -505,12 +799,12 @@ function ProfileSection({
           </p>
         </div>
 
-        <button
-          type="button"
+        <Link
+          href={editHref}
           className="shrink-0 text-xs font-black text-lime-400 transition hover:text-lime-300"
         >
           Editar
-        </button>
+        </Link>
       </div>
 
       <div className="mt-6 divide-y divide-white/10">
@@ -527,7 +821,10 @@ function InfoRow({
 }: {
   label: string;
   value: string;
-  visibility: "Público" | "Privado" | "Configurable";
+  visibility:
+    | "Público"
+    | "Privado"
+    | "Configurable";
 }) {
   const visibilityClass =
     visibility === "Público"
@@ -557,42 +854,30 @@ function InfoRow({
   );
 }
 
-function CareerItem({
-  years,
-  team,
-  category,
-  description,
+function PrivacyStatus({
+  label,
+  enabled,
 }: {
-  years: string;
-  team: string;
-  category: string;
-  description: string;
+  label: string;
+  enabled: boolean;
 }) {
   return (
-    <div className="flex gap-4 rounded-2xl border border-white/10 bg-white/3 p-5">
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-lime-400/20 bg-lime-400/5 text-xs font-black text-lime-400">
-        FC
-      </div>
+    <div className="flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/3 px-4 py-3">
+      <span className="text-sm font-semibold text-zinc-300">
+        {label}
+      </span>
 
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-          <h3 className="font-black text-white">
-            {team}
-          </h3>
-
-          <span className="text-xs text-zinc-600">
-            {years}
-          </span>
-        </div>
-
-        <p className="mt-1 text-sm font-semibold text-lime-400">
-          {category}
-        </p>
-
-        <p className="mt-2 text-sm text-zinc-500">
-          {description}
-        </p>
-      </div>
+      <span
+        className={`text-xs font-black ${
+          enabled
+            ? "text-lime-400"
+            : "text-zinc-600"
+        }`}
+      >
+        {enabled
+          ? "Activado"
+          : "Desactivado"}
+      </span>
     </div>
   );
 }

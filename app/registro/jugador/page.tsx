@@ -82,6 +82,7 @@ type FormData = {
 export default function PlayerRegisterPage() {
   const [step, setStep] = useState(1);
   const [completed, setCompleted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   const [formData, setFormData] = useState<FormData>({
@@ -275,18 +276,63 @@ export default function PlayerRegisterPage() {
     });
   }
 
-  function submitRegistration() {
-    if (!validateStepThree()) return;
+  async function submitRegistration() {
+    if (!validateStepThree() || isSubmitting) return;
 
-    // Más adelante aquí enviaremos la información al backend.
-    console.log("Registro jugador:", formData);
+    setError("");
+    setIsSubmitting(true);
 
-    setCompleted(true);
+    try {
+      const response = await fetch("/api/auth/register/player", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          firstName: formData.firstName.trim(),
+          paternalSurname: formData.paternalLastName.trim(),
+          maternalSurname: formData.maternalLastName.trim(),
+          birthDate: formData.birthDate,
+          country: formData.country,
+          state: formData.state,
+          municipality: formData.municipality.trim(),
+          email: formData.email.trim().toLowerCase(),
+          phone: formData.phone.trim(),
+          password: formData.password,
+          primaryPosition: formData.primaryPosition,
+          secondaryPositions: formData.secondaryPositions,
+          dominantFoot: formData.dominantFoot,
+          heightCm: Math.round(Number(formData.height) * 100),
+          currentClub: formData.currentClub.trim(),
+          category: formData.category.trim(),
+        }),
+      });
 
-    window.scrollTo({
-      top: 0,
-      behavior: "smooth",
-    });
+      const result = await response.json();
+
+      if (!response.ok) {
+        setError(
+          result?.message ??
+            "No pudimos crear la cuenta. Revisa los datos e inténtalo nuevamente."
+        );
+        return;
+      }
+
+      setCompleted(true);
+
+      window.scrollTo({
+        top: 0,
+        behavior: "smooth",
+      });
+    } catch (registrationError) {
+      console.error("Error al registrar jugador:", registrationError);
+
+      setError(
+        "No pudimos conectar con el servidor. Verifica tu conexión e inténtalo nuevamente."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   if (completed) {
@@ -311,9 +357,9 @@ export default function PlayerRegisterPage() {
             </h1>
 
             <p className="mx-auto mt-5 max-w-xl leading-7 text-zinc-400">
-              En la versión final enviaremos un correo para verificar tu
-              cuenta. Después podrás completar tu perfil, subir videos y
-              comenzar a buscar oportunidades.
+              Tu cuenta y tu perfil deportivo inicial fueron guardados
+              correctamente. El siguiente paso será conectar el inicio de
+              sesión real para acceder a tu dashboard.
             </p>
 
             <div className="mt-8 rounded-2xl border border-white/10 bg-white/5 p-5 text-left">
@@ -331,16 +377,25 @@ export default function PlayerRegisterPage() {
             </div>
 
             <p className="mt-8 text-sm text-zinc-500">
-              Por ahora este registro funciona únicamente como demostración de
-              frontend.
+              El correo de verificación se integrará en una siguiente etapa.
+              Tu registro ya está almacenado en la base de datos.
             </p>
 
-            <Link
-              href="/"
-              className="mt-8 inline-flex rounded-xl bg-lime-400 px-7 py-3.5 font-black text-black transition hover:bg-lime-300"
-            >
-              Volver al inicio
-            </Link>
+            <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+              <Link
+                href="/login"
+                className="inline-flex justify-center rounded-xl bg-lime-400 px-7 py-3.5 font-black text-black transition hover:bg-lime-300"
+              >
+                Ir al inicio de sesión
+              </Link>
+
+              <Link
+                href="/"
+                className="inline-flex justify-center rounded-xl border border-white/10 bg-white/5 px-7 py-3.5 font-bold text-white transition hover:bg-white/10"
+              >
+                Volver al inicio
+              </Link>
+            </div>
           </div>
         </section>
       </main>
@@ -924,9 +979,10 @@ export default function PlayerRegisterPage() {
               <button
                 type="button"
                 onClick={submitRegistration}
-                className="rounded-xl bg-lime-400 px-7 py-3.5 text-sm font-black text-black transition hover:bg-lime-300"
+                disabled={isSubmitting}
+                className="rounded-xl bg-lime-400 px-7 py-3.5 text-sm font-black text-black transition hover:bg-lime-300 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                Crear cuenta
+                {isSubmitting ? "Creando cuenta..." : "Crear cuenta"}
               </button>
             )}
           </div>

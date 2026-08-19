@@ -1,23 +1,30 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import AuthHeader from "@/components/auth/AuthHeader";
 
+type LoginResponse = {
+  ok: boolean;
+  message?: string;
+  redirectTo?: string;
+};
+
 export default function LoginPage() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [rememberMe, setRememberMe] = useState(false);
 
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
-  const [demoMessage, setDemoMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     setError("");
-    setDemoMessage("");
 
     const cleanEmail = email.trim().toLowerCase();
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -37,11 +44,15 @@ export default function LoginPage() {
       return;
     }
 
-    /*
-      Más adelante:
+    try {
+      setIsSubmitting(true);
 
       const response = await fetch("/api/auth/login", {
         method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "same-origin",
         body: JSON.stringify({
           email: cleanEmail,
           password,
@@ -49,24 +60,26 @@ export default function LoginPage() {
         }),
       });
 
-      El backend identificará automáticamente si la cuenta pertenece a:
-      - jugador
-      - tutor
-      - visor
-      - administrador
+      const data = (await response.json()) as LoginResponse;
 
-      y la enviará a su dashboard correspondiente.
-    */
+      if (!response.ok || !data.ok) {
+        setError(
+          data.message ??
+            "No fue posible iniciar sesión. Verifica tus datos e inténtalo nuevamente."
+        );
+        return;
+      }
 
-    console.log("Inicio de sesión:", {
-      email: cleanEmail,
-      password,
-      rememberMe,
-    });
-
-    setDemoMessage(
-      "Inicio de sesión validado en frontend. Conectaremos la autenticación real cuando construyamos el backend."
-    );
+      router.replace(data.redirectTo ?? "/");
+      router.refresh();
+    } catch (requestError) {
+      console.error("Error enviando login:", requestError);
+      setError(
+        "No pudimos conectar con el servidor. Inténtalo nuevamente."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -148,11 +161,11 @@ export default function LoginPage() {
                   <input
                     type="email"
                     autoComplete="email"
+                    disabled={isSubmitting}
                     value={email}
                     onChange={(event) => {
                       setEmail(event.target.value);
                       setError("");
-                      setDemoMessage("");
                     }}
                     className="input mt-2"
                     placeholder="tu@correo.com"
@@ -183,11 +196,11 @@ export default function LoginPage() {
                     <input
                       type={showPassword ? "text" : "password"}
                       autoComplete="current-password"
+                      disabled={isSubmitting}
                       value={password}
                       onChange={(event) => {
                         setPassword(event.target.value);
                         setError("");
-                        setDemoMessage("");
                       }}
                       className="input pr-20"
                       placeholder="Tu contraseña"
@@ -195,6 +208,7 @@ export default function LoginPage() {
 
                     <button
                       type="button"
+                      disabled={isSubmitting}
                       onClick={() =>
                         setShowPassword((current) => !current)
                       }
@@ -210,6 +224,7 @@ export default function LoginPage() {
                   <input
                     type="checkbox"
                     checked={rememberMe}
+                    disabled={isSubmitting}
                     onChange={(event) =>
                       setRememberMe(event.target.checked)
                     }
@@ -230,20 +245,12 @@ export default function LoginPage() {
                   </div>
                 )}
 
-                {/* DEMO */}
-                {demoMessage && (
-                  <div className="mt-6 rounded-2xl border border-lime-400/20 bg-lime-400/5 px-4 py-3">
-                    <p className="text-sm leading-6 text-lime-300">
-                      {demoMessage}
-                    </p>
-                  </div>
-                )}
-
                 <button
                   type="submit"
-                  className="mt-7 flex h-13 w-full items-center justify-center rounded-xl bg-lime-400 px-6 text-sm font-black text-black transition hover:bg-lime-300"
+                  disabled={isSubmitting}
+                  className="mt-7 flex h-13 w-full items-center justify-center rounded-xl bg-lime-400 px-6 text-sm font-black text-black transition hover:bg-lime-300 disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Iniciar sesión
+                  {isSubmitting ? "Iniciando sesión..." : "Iniciar sesión"}
                 </button>
               </form>
 
