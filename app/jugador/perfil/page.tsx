@@ -1,4 +1,4 @@
-import Link from "next/link";
+ import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 
@@ -14,7 +14,7 @@ const POSITION_LABELS: Record<string, string> = {
   LEFT_WING_BACK: "Carrilero izquierdo",
   DEFENSIVE_MIDFIELDER: "Mediocentro defensivo",
   CENTRAL_MIDFIELDER: "Mediocentro",
-  ATTACKING_MIDFIELDER: "Mediapunta",
+  ATTACKING_MIDFIELDER: "Mediocentro ofensivo",
   RIGHT_WINGER: "Extremo derecho",
   LEFT_WINGER: "Extremo izquierdo",
   STRIKER: "Delantero centro",
@@ -62,6 +62,24 @@ export default async function PlayerProfilePage() {
           discoverable: true,
           showMunicipality: true,
           verifiedScoutsOnly: true,
+          career: {
+            orderBy: [
+              { current: "desc" },
+              { endYear: "desc" },
+              { startYear: "desc" },
+              { createdAt: "desc" },
+            ],
+            select: {
+              id: true,
+              teamName: true,
+              category: true,
+              position: true,
+              startYear: true,
+              endYear: true,
+              current: true,
+              description: true,
+            },
+          },
         },
       },
     },
@@ -109,10 +127,11 @@ export default async function PlayerProfilePage() {
     .filter(Boolean)
     .join(" · ");
 
-  const dominantFoot = profile.dominantFoot
-  ? FOOT_LABELS[profile.dominantFoot] ??
+  const dominantFoot =
     profile.dominantFoot
-  : "No registrada";
+      ? FOOT_LABELS[profile.dominantFoot] ??
+        profile.dominantFoot
+      : "No registrada";
 
   const height = profile.heightCm
     ? `${(profile.heightCm / 100).toFixed(2)} m`
@@ -137,15 +156,9 @@ export default async function PlayerProfilePage() {
     .filter(Boolean)
     .join(", ");
 
-  const birthDate = formatBirthDate(
-    profile.birthDate
-  );
+  const birthDate =
+    formatBirthDate(profile.birthDate);
 
-  /*
-    Por ahora este porcentaje toma en cuenta únicamente
-    la información que ya existe dentro de PlayerProfile.
-    Más adelante sumaremos foto, trayectoria y video destacado.
-  */
   const completionItems = [
     Boolean(profile.firstName),
     Boolean(profile.paternalSurname),
@@ -159,14 +172,14 @@ export default async function PlayerProfilePage() {
     Boolean(profile.category?.trim()),
     Boolean(profile.currentClub?.trim()),
     Boolean(profile.bio?.trim()),
+    profile.career.length > 0,
   ];
 
   const completedItems =
     completionItems.filter(Boolean).length;
 
   const profileCompletion = Math.round(
-    (completedItems / completionItems.length) *
-      100
+    (completedItems / completionItems.length) * 100
   );
 
   const profileTasks = [
@@ -198,20 +211,15 @@ export default async function PlayerProfilePage() {
       completed: Boolean(profile.bio?.trim()),
     },
     {
-      title: "Equipo actual",
+      title: "Trayectoria",
       description:
-        "Indica tu club, academia o si estás sin equipo.",
-      completed: Boolean(
-        profile.currentClub?.trim()
-      ),
+        "Agrega al menos una experiencia deportiva.",
+      completed: profile.career.length > 0,
     },
   ];
 
   return (
     <div className="space-y-5">
-      {/* =====================================================
-          ENCABEZADO
-      ====================================================== */}
       <section className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
         <div>
           <p className="text-sm font-black uppercase tracking-[0.22em] text-lime-400">
@@ -245,21 +253,15 @@ export default async function PlayerProfilePage() {
         </div>
       </section>
 
-      {/* =====================================================
-          PERFIL PRINCIPAL
-      ====================================================== */}
       <section className="grid gap-5 xl:grid-cols-[1fr_360px]">
         <div className="overflow-hidden rounded-3xl border border-white/10 bg-[#101411]">
-          {/* CABECERA PERFIL */}
           <div className="relative min-h-44 border-b border-white/10 bg-[#111713]">
             <div className="absolute inset-0 bg-linear-to-r from-lime-400/5 via-transparent to-lime-400/10" />
-
             <div className="absolute bottom-0 left-0 right-0 h-24 bg-linear-to-t from-[#101411] to-transparent" />
 
             <div className="relative flex min-h-44 items-end p-6 sm:p-8">
               <div className="flex w-full flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
                 <div className="flex items-end gap-5">
-                  {/* Avatar temporal con iniciales */}
                   <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-3xl border-4 border-[#101411] bg-lime-400 text-2xl font-black text-black shadow-xl">
                     {initials}
                   </div>
@@ -275,9 +277,7 @@ export default async function PlayerProfilePage() {
 
                     <p className="mt-2 text-sm text-zinc-400">
                       {age} años
-                      {location
-                        ? ` · ${location}`
-                        : ""}
+                      {location ? ` · ${location}` : ""}
                     </p>
                   </div>
                 </div>
@@ -299,7 +299,6 @@ export default async function PlayerProfilePage() {
             </div>
           </div>
 
-          {/* INFORMACIÓN */}
           <div className="p-6 sm:p-8">
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <ProfileStat
@@ -346,7 +345,6 @@ export default async function PlayerProfilePage() {
           </div>
         </div>
 
-        {/* COMPLETAR PERFIL */}
         <aside className="rounded-3xl border border-white/10 bg-[#101411] p-6">
           <div className="flex items-start justify-between">
             <div>
@@ -391,9 +389,7 @@ export default async function PlayerProfilePage() {
                       : "border border-white/10 bg-white/5 text-zinc-600"
                   }`}
                 >
-                  {task.completed
-                    ? "✓"
-                    : "○"}
+                  {task.completed ? "✓" : "○"}
                 </div>
 
                 <div>
@@ -411,11 +407,7 @@ export default async function PlayerProfilePage() {
         </aside>
       </section>
 
-      {/* =====================================================
-          DATOS
-      ====================================================== */}
       <section className="grid gap-5 xl:grid-cols-2">
-        {/* DATOS PERSONALES */}
         <ProfileSection
           title="Datos personales"
           description="Información general asociada a tu perfil."
@@ -441,19 +433,13 @@ export default async function PlayerProfilePage() {
 
           <InfoRow
             label="Estado"
-            value={
-              profile.state ??
-              "No registrado"
-            }
+            value={profile.state ?? "No registrado"}
             visibility="Público"
           />
 
           <InfoRow
             label="Municipio"
-            value={
-              profile.municipality ??
-              "No registrado"
-            }
+            value={profile.municipality ?? "No registrado"}
             visibility="Configurable"
           />
 
@@ -464,7 +450,6 @@ export default async function PlayerProfilePage() {
           />
         </ProfileSection>
 
-        {/* DATOS DEPORTIVOS */}
         <ProfileSection
           title="Datos deportivos"
           description="La información que utilizan los visores para encontrarte."
@@ -505,19 +490,16 @@ export default async function PlayerProfilePage() {
               Posiciones secundarias
             </p>
 
-            {secondaryPositions.length >
-            0 ? (
+            {secondaryPositions.length > 0 ? (
               <div className="mt-3 flex flex-wrap gap-2">
-                {secondaryPositions.map(
-                  (position) => (
-                    <span
-                      key={position}
-                      className="rounded-lg border border-lime-400/15 bg-lime-400/5 px-3 py-2 text-xs font-semibold text-lime-400"
-                    >
-                      {position}
-                    </span>
-                  )
-                )}
+                {secondaryPositions.map((position) => (
+                  <span
+                    key={position}
+                    className="rounded-lg border border-lime-400/15 bg-lime-400/5 px-3 py-2 text-xs font-semibold text-lime-400"
+                  >
+                    {position}
+                  </span>
+                ))}
               </div>
             ) : (
               <p className="mt-2 text-sm text-zinc-500">
@@ -528,11 +510,7 @@ export default async function PlayerProfilePage() {
         </ProfileSection>
       </section>
 
-      {/* =====================================================
-          TRAYECTORIA + VIDEOS
-      ====================================================== */}
       <section className="grid gap-5 xl:grid-cols-[1fr_420px]">
-        {/* TRAYECTORIA */}
         <div className="rounded-3xl border border-white/10 bg-[#101411] p-6 sm:p-8">
           <div className="flex items-center justify-between gap-4">
             <div>
@@ -549,34 +527,61 @@ export default async function PlayerProfilePage() {
               href="/jugador/perfil/editar"
               className="shrink-0 text-xs font-black text-lime-400 transition hover:text-lime-300"
             >
-              + Agregar
+              + Administrar
             </Link>
           </div>
 
-          <div className="mt-7 rounded-2xl border border-dashed border-white/10 bg-white/2 p-6 text-center">
-            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-lime-400/20 bg-lime-400/5 text-sm font-black text-lime-400">
-              FC
+          {profile.career.length === 0 ? (
+            <div className="mt-7 rounded-2xl border border-dashed border-white/10 bg-white/2 p-6 text-center">
+              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-lime-400/20 bg-lime-400/5 text-xs font-black text-lime-400">
+                FC
+              </div>
+
+              <p className="mt-4 font-bold text-white">
+                Aún no has agregado trayectoria
+              </p>
+
+              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-zinc-500">
+                Agrega equipos, academias o experiencia competitiva para completar tu perfil.
+              </p>
+
+              <Link
+                href="/jugador/perfil/editar"
+                className="mt-5 inline-flex rounded-xl border border-white/10 bg-white/5 px-5 py-3 text-sm font-bold text-white transition hover:border-lime-400/20 hover:text-lime-400"
+              >
+                Agregar trayectoria
+              </Link>
             </div>
-
-            <p className="mt-4 font-bold text-white">
-              Aún no mostramos tu trayectoria
-            </p>
-
-            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-zinc-500">
-              En el siguiente paso conectaremos el editor para guardar
-              equipos y experiencia deportiva en PostgreSQL.
-            </p>
-
-            <Link
-              href="/jugador/perfil/editar"
-              className="mt-5 inline-flex rounded-xl border border-white/10 bg-white/5 px-5 py-3 text-sm font-bold text-white transition hover:border-lime-400/20 hover:text-lime-400"
-            >
-              Administrar trayectoria
-            </Link>
-          </div>
+          ) : (
+            <div className="mt-7 space-y-3">
+              {profile.career.map((career) => (
+                <CareerItem
+                  key={career.id}
+                  team={career.teamName}
+                  years={
+                    career.current
+                      ? `${career.startYear} — Actual`
+                      : `${career.startYear} — ${career.endYear ?? "Sin fecha"}`
+                  }
+                  category={
+                    career.category ??
+                    "Sin categoría"
+                  }
+                  description={[
+                    career.position
+                      ? POSITION_LABELS[career.position] ??
+                        career.position
+                      : null,
+                    career.description,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                />
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* VIDEOS */}
         <div className="rounded-3xl border border-white/10 bg-[#101411] p-6">
           <div className="flex items-center justify-between gap-4">
             <div>
@@ -607,8 +612,7 @@ export default async function PlayerProfilePage() {
             </p>
 
             <p className="mt-2 text-sm leading-6 text-zinc-500">
-              La sección de videos se conectará posteriormente con el
-              almacenamiento real de archivos.
+              La sección de videos se conectará posteriormente con el almacenamiento real de archivos.
             </p>
 
             <Link
@@ -621,9 +625,6 @@ export default async function PlayerProfilePage() {
         </div>
       </section>
 
-      {/* =====================================================
-          DISPONIBILIDAD Y PRIVACIDAD
-      ====================================================== */}
       <section className="grid gap-5 xl:grid-cols-2">
         <div className="rounded-3xl border border-white/10 bg-[#101411] p-6 sm:p-8">
           <div className="flex items-center justify-between gap-4">
@@ -686,15 +687,12 @@ export default async function PlayerProfilePage() {
 
             <PrivacyStatus
               label="Solo visores verificados"
-              enabled={
-                profile.verifiedScoutsOnly
-              }
+              enabled={profile.verifiedScoutsOnly}
             />
           </div>
 
           <p className="mt-5 text-sm leading-6 text-zinc-400">
-            Tu correo y fecha exacta de nacimiento permanecen como
-            información privada dentro de tu perfil público.
+            Tu correo y fecha exacta de nacimiento permanecen como información privada dentro de tu perfil público.
           </p>
 
           <Link
@@ -709,9 +707,7 @@ export default async function PlayerProfilePage() {
   );
 }
 
-function calculateAge(
-  birthDate: Date
-) {
+function calculateAge(birthDate: Date) {
   const today = new Date();
 
   let age =
@@ -741,9 +737,7 @@ function calculateAge(
   return age;
 }
 
-function formatBirthDate(
-  birthDate: Date
-) {
+function formatBirthDate(birthDate: Date) {
   return new Intl.DateTimeFormat(
     "es-MX",
     {
@@ -854,6 +848,48 @@ function InfoRow({
   );
 }
 
+function CareerItem({
+  years,
+  team,
+  category,
+  description,
+}: {
+  years: string;
+  team: string;
+  category: string;
+  description: string;
+}) {
+  return (
+    <div className="flex gap-4 rounded-2xl border border-white/10 bg-white/3 p-5">
+      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-lime-400/20 bg-lime-400/5 text-xs font-black text-lime-400">
+        FC
+      </div>
+
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <h3 className="font-black text-white">
+            {team}
+          </h3>
+
+          <span className="text-xs text-zinc-600">
+            {years}
+          </span>
+        </div>
+
+        <p className="mt-1 text-sm font-semibold text-lime-400">
+          {category}
+        </p>
+
+        {description && (
+          <p className="mt-2 text-sm text-zinc-500">
+            {description}
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function PrivacyStatus({
   label,
   enabled,
@@ -874,9 +910,7 @@ function PrivacyStatus({
             : "text-zinc-600"
         }`}
       >
-        {enabled
-          ? "Activado"
-          : "Desactivado"}
+        {enabled ? "Activado" : "Desactivado"}
       </span>
     </div>
   );
